@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 
 
@@ -43,4 +45,50 @@ def clean_campaign_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         ...
     """
 
-    raise NotImplementedError
+    activity_dir = Path(__file__).resolve().parents[1]
+    submission_dir = activity_dir / "submission"
+
+    # pandas descomprime los .csv.gz al leerlos; la primera columna es un índice
+    # exportado por error y no se conserva
+    files = sorted((activity_dir / "data").glob("bank-marketing-campaing-*.csv.gz"))
+    data = pd.concat(
+        [pd.read_csv(file, index_col=0) for file in files], ignore_index=True
+    )
+
+    client = data[
+        ["client_id", "age", "job", "marital", "education", "credit_default", "mortgage"]
+    ].copy()
+    client["job"] = client["job"].str.replace(".", "", regex=False).str.replace(
+        "-", "_", regex=False
+    )
+    client["education"] = (
+        client["education"].str.replace(".", "_", regex=False).replace("unknown", pd.NA)
+    )
+    client["credit_default"] = client["credit_default"].eq("yes").astype(int)
+    client["mortgage"] = client["mortgage"].eq("yes").astype(int)
+
+    campaign = data[
+        [
+            "client_id",
+            "number_contacts",
+            "contact_duration",
+            "previous_campaign_contacts",
+            "previous_outcome",
+            "campaign_outcome",
+        ]
+    ].copy()
+    campaign["previous_outcome"] = campaign["previous_outcome"].eq("success").astype(int)
+    campaign["campaign_outcome"] = campaign["campaign_outcome"].eq("yes").astype(int)
+    campaign["last_contact_date"] = pd.to_datetime(
+        "2022-" + data["month"].str.lower() + "-" + data["day"].astype(str),
+        format="%Y-%b-%d",
+    ).dt.strftime("%Y-%m-%d")
+
+    economics = data[["client_id", "cons_price_idx", "euribor_three_months"]].copy()
+
+    submission_dir.mkdir(parents=True, exist_ok=True)
+    client.to_csv(submission_dir / "client.csv", index=False)
+    campaign.to_csv(submission_dir / "campaign.csv", index=False)
+    economics.to_csv(submission_dir / "economics.csv", index=False)
+
+    return client, campaign, economics
