@@ -1,0 +1,4 @@
+round_id,status,budget_units,cells,score_threshold,best_excluded_score,success_probability_round,cumulative_success_probability,rule
+1,ejecutada_sin_exito,6,C03;C08;C13;C02;C14;C12,0.032,0.024,0.384,0.384,"Buscar las celdas con p × d >= score_threshold; si la ronda falla, actualizar con Bayes y replanificar"
+2,planeada,6,C09;C19;C07;C17;C23;C14,0.0312,0.0312,0.226,0.5232,"Buscar las celdas con p × d >= score_threshold; si la ronda falla, actualizar con Bayes y replanificar"
+3,contingencia_si_ronda_2_falla,6,C03;C08;C15;C06;C11;C18,0.0336,0.0336,0.2148,0.6256,"Buscar las celdas con p × d >= score_threshold; si la ronda falla, actualizar con Bayes y replanificar"

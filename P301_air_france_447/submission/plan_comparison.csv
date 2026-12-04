@@ -1,0 +1,5 @@
+plan,cells,budget_units,success_probability_round_2
+bayesiano_posterior_x_deteccion,C09;C19;C07;C17;C23;C14,6,0.226
+mayor_probabilidad_previa,C03;C08;C13;C14;C19;C09,6,0.1974
+mayor_probabilidad_posterior,C19;C09;C14;C15;C20;C04,6,0.174
+repetir_celdas_ronda_1,C03;C08;C13;C02;C14;C12,6,0.1455
