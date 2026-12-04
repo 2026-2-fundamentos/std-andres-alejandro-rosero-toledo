@@ -1,0 +1,3 @@
+model,best_params,cv_balanced_accuracy,accuracy,balanced_accuracy,recall_malignant,precision_malignant,f1_malignant,roc_auc,false_negatives,false_positives
+base,"{""classifier__C"": 1.0}",0.9737,0.986,0.9811,0.9623,1.0,0.9808,0.9958,2,0
+flexible,"{""classifier__C"": 10.0, ""classifier__gamma"": 0.01}",0.9774,0.965,0.9606,0.9434,0.9615,0.9524,0.9971,3,2
