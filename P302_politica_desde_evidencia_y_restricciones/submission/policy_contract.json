@@ -1,0 +1,28 @@
+{
+  "policy_id": "P1",
+  "policy": "solo_mayor_beneficio",
+  "action": {
+    "grade_1": 8,
+    "grade_2": 24,
+    "grade_3": 8
+  },
+  "decision_owner": "Comité de asignación de cupos de la secretaría de educación",
+  "decision_cadence": "Una vez por año lectivo, antes de la apertura de matrículas",
+  "objective": "Maximizar el valor esperado total de los cupos de apoyo",
+  "constraints": {
+    "total_slots": 40,
+    "min_slots_per_grade": 8
+  },
+  "exception_rule": "Si un grado no logra cubrir sus cupos, los sobrantes se reasignan al grado de mayor valor esperado sin bajar ningún grado de su mínimo",
+  "review_triggers": [
+    "Nueva evidencia que reduzca el valor por cupo del grado 2 por debajo de 120 (valor del segundo mejor grado)",
+    "Cambio en el total de cupos o en el mínimo por grado"
+  ],
+  "outcome_metric": "Resultado académico observado por grado frente al valor esperado",
+  "evidence": {
+    "case": "Project STAR",
+    "source_type": "derived_pedagogical_case",
+    "data_status": "Los cupos, valores esperados y alternativas son parámetros hipotéticos diseñados para una comparación controlada de políticas; no representan estimaciones publicadas.",
+    "limitation": "El caso ilustra cómo evidencia y restricciones conforman una política, no permite inferir efectos reales de Project STAR."
+  }
+}
