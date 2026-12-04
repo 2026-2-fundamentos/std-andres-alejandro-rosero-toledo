@@ -1,0 +1,20 @@
+{
+  "source": "data/scopus_abstracts.csv.gz",
+  "n_documents": 387,
+  "n_terms": 2508,
+  "n_nonzero": 28536,
+  "density": 0.0294,
+  "rows": "scopus_record_id en el orden de tokenized_abstracts.csv",
+  "columns": "term en el orden de term_index de vocabulary.csv",
+  "values": "conteo de ocurrencias del término en el documento",
+  "preprocessing": {
+    "removed_copyright_notices": true,
+    "lowercase": true,
+    "token_pattern": "[a-z][a-z\\-]*[a-z]",
+    "min_token_length": 3,
+    "stop_words": "sklearn ENGLISH_STOP_WORDS",
+    "stemmer": "PorterStemmer",
+    "min_df": 2,
+    "max_df": 0.9
+  }
+}
