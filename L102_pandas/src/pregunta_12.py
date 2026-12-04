@@ -1,3 +1,15 @@
+from pathlib import Path
+
+import pandas as pd
+
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+
+
+def read_table(name):
+    """Lee una tabla separada por tabulaciones de la carpeta data/."""
+    return pd.read_csv(DATA_DIR / name, sep="\t")
+
+
 def pregunta_12():
     """
     En `data/tbl2.tsv`, cada valor de la columna `c0` aparece en varias
@@ -15,4 +27,11 @@ def pregunta_12():
         ...
     """
 
-    raise NotImplementedError
+    table = read_table("tbl2.tsv")
+    table["c5"] = table["c5a"] + ":" + table["c5b"].astype(str)
+    return (
+        table.groupby("c0")["c5"]
+        .agg(lambda pairs: ",".join(sorted(pairs)))
+        .sort_index()
+        .reset_index()
+    )

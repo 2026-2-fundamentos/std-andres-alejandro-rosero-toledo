@@ -1,3 +1,15 @@
+from pathlib import Path
+
+import pandas as pd
+
+DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+
+
+def read_table(name):
+    """Lee una tabla separada por tabulaciones de la carpeta data/."""
+    return pd.read_csv(DATA_DIR / name, sep="\t")
+
+
 def pregunta_10():
     """
     Usando `data/tbl0.tsv`, construya para cada categoría de la columna `c1`
@@ -15,4 +27,10 @@ def pregunta_10():
         ...
     """
 
-    raise NotImplementedError
+    table = read_table("tbl0.tsv")
+    return (
+        table.groupby("c1")["c2"]
+        .agg(lambda values: ":".join(str(value) for value in sorted(values)))
+        .sort_index()
+        .to_frame()
+    )
