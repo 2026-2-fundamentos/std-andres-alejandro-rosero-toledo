@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 
 
@@ -58,4 +60,98 @@ def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame]:
         ...
     """
 
-    raise NotImplementedError
+    activity_dir = Path(__file__).resolve().parents[1]
+    submission_dir = activity_dir / "submission"
+    min_flights = 100_000
+
+    flights = pd.read_csv(
+        activity_dir / "data" / "flights_by_carrier_day_hour.csv.gz",
+        usecols=[
+            "scheduled_departure_hour",
+            "reporting_airline",
+            "operated_flights",
+            "delayed_departure_15_flights",
+        ],
+    )
+
+    # 1. Tasa nacional de demora por hora programada de salida
+    hourly = (
+        flights.groupby("scheduled_departure_hour", as_index=False)[
+            ["operated_flights", "delayed_departure_15_flights"]
+        ]
+        .sum()
+        .sort_values("scheduled_departure_hour")
+    )
+    hourly["delay_rate"] = (
+        hourly["delayed_departure_15_flights"] / hourly["operated_flights"]
+    )
+
+    # 2. Demoras esperadas: vuelos de la aerolínea en cada hora × tasa nacional
+    by_carrier_hour = (
+        flights.groupby(["reporting_airline", "scheduled_departure_hour"], as_index=False)[
+            ["operated_flights", "delayed_departure_15_flights"]
+        ]
+        .sum()
+        .merge(
+            hourly[["scheduled_departure_hour", "delay_rate"]],
+            on="scheduled_departure_hour",
+        )
+    )
+    by_carrier_hour["expected_delayed_flights"] = (
+        by_carrier_hour["operated_flights"] * by_carrier_hour["delay_rate"]
+    )
+
+    carriers = by_carrier_hour.groupby("reporting_airline", as_index=False)[
+        ["operated_flights", "delayed_departure_15_flights", "expected_delayed_flights"]
+    ].sum()
+    carriers = carriers[carriers["operated_flights"] >= min_flights].copy()
+
+    # 3. Razón observado / esperado y rankings (1 = peor aerolínea)
+    carriers["delay_rate"] = (
+        carriers["delayed_departure_15_flights"] / carriers["operated_flights"]
+    )
+    carriers["observed_to_expected_ratio"] = (
+        carriers["delayed_departure_15_flights"] / carriers["expected_delayed_flights"]
+    )
+    carriers["crude_rank"] = (
+        carriers["delay_rate"].rank(ascending=False, method="min").astype(int)
+    )
+    carriers["adjusted_rank"] = (
+        carriers["observed_to_expected_ratio"].rank(ascending=False, method="min").astype(int)
+    )
+
+    integer_columns = ["operated_flights", "delayed_departure_15_flights"]
+    hourly[integer_columns] = hourly[integer_columns].astype(int)
+    carriers[integer_columns] = carriers[integer_columns].astype(int)
+
+    hourly_delay_rates = hourly.round({"delay_rate": 4}).reset_index(drop=True)
+    carrier_adjusted_delays = (
+        carriers.sort_values("adjusted_rank")[
+            [
+                "reporting_airline",
+                "operated_flights",
+                "delayed_departure_15_flights",
+                "delay_rate",
+                "expected_delayed_flights",
+                "observed_to_expected_ratio",
+                "crude_rank",
+                "adjusted_rank",
+            ]
+        ]
+        .round(
+            {
+                "delay_rate": 4,
+                "expected_delayed_flights": 4,
+                "observed_to_expected_ratio": 4,
+            }
+        )
+        .reset_index(drop=True)
+    )
+
+    submission_dir.mkdir(parents=True, exist_ok=True)
+    hourly_delay_rates.to_csv(submission_dir / "hourly_delay_rates.csv", index=False)
+    carrier_adjusted_delays.to_csv(
+        submission_dir / "carrier_adjusted_delays.csv", index=False
+    )
+
+    return hourly_delay_rates, carrier_adjusted_delays
