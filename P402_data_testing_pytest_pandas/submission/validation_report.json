@@ -1,0 +1,106 @@
+{
+  "primary_file": "machine_throughput_export.csv",
+  "primary_file_is_valid": true,
+  "expected_columns": [
+    "factory_id",
+    "machine_id",
+    "daily_units_produced",
+    "factory_date"
+  ],
+  "key_columns": [
+    "factory_id",
+    "machine_id",
+    "factory_date"
+  ],
+  "rules": [
+    "schema",
+    "not_null",
+    "integer_columns",
+    "non_negative_production",
+    "dates",
+    "unique_key"
+  ],
+  "all_controls_rejected": true,
+  "files": [
+    {
+      "file": "invalid_date.csv",
+      "rows": 2,
+      "columns": [
+        "factory_id",
+        "machine_id",
+        "daily_units_produced",
+        "factory_date"
+      ],
+      "is_valid": false,
+      "failed_rules": [
+        "dates"
+      ],
+      "errors": [
+        "factory_date tiene 1 fechas inválidas."
+      ]
+    },
+    {
+      "file": "invalid_duplicate_key.csv",
+      "rows": 2,
+      "columns": [
+        "factory_id",
+        "machine_id",
+        "daily_units_produced",
+        "factory_date"
+      ],
+      "is_valid": false,
+      "failed_rules": [
+        "unique_key"
+      ],
+      "errors": [
+        "Hay 1 registros duplicados para factory_id, machine_id, factory_date."
+      ]
+    },
+    {
+      "file": "invalid_negative_production.csv",
+      "rows": 2,
+      "columns": [
+        "factory_id",
+        "machine_id",
+        "daily_units_produced",
+        "factory_date"
+      ],
+      "is_valid": false,
+      "failed_rules": [
+        "non_negative_production"
+      ],
+      "errors": [
+        "daily_units_produced tiene 1 valores negativos."
+      ]
+    },
+    {
+      "file": "invalid_schema.csv",
+      "rows": 2,
+      "columns": [
+        "factory_id",
+        "machine_id",
+        "daily_units_produced"
+      ],
+      "is_valid": false,
+      "failed_rules": [
+        "schema"
+      ],
+      "errors": [
+        "Faltan columnas: factory_date."
+      ]
+    },
+    {
+      "file": "machine_throughput_export.csv",
+      "rows": 18350,
+      "columns": [
+        "factory_id",
+        "machine_id",
+        "daily_units_produced",
+        "factory_date"
+      ],
+      "is_valid": true,
+      "failed_rules": [],
+      "errors": []
+    }
+  ]
+}
