@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import numpy as np
 import pandas as pd
 
 
@@ -50,4 +53,100 @@ def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         ...
     """
 
-    raise NotImplementedError
+    activity_dir = Path(__file__).resolve().parents[1]
+    submission_dir = activity_dir / "submission"
+
+    # El archivo usa ";" como separador, coma decimal y marca BOM
+    orders = pd.read_csv(
+        activity_dir / "data" / "superstore_orders.csv.gz",
+        sep=";",
+        decimal=",",
+        encoding="utf-8-sig",
+    )
+    orders["is_loss"] = orders["Profit"] < 0
+    orders["loss_amount"] = -orders["Profit"].where(orders["is_loss"], 0.0)
+
+    bands = ["0%", "1%-5%", "6%-10%", "más de 10%"]
+    orders["discount_band"] = np.select(
+        [
+            orders["Discount"] <= 0,
+            orders["Discount"] <= 0.05,
+            orders["Discount"] <= 0.10,
+        ],
+        bands[:3],
+        default=bands[3],
+    )
+
+    def summarize(groups):
+        summary = groups.agg(
+            lines=("Profit", "size"),
+            sales=("Sales", "sum"),
+            profit=("Profit", "sum"),
+            loss_lines=("is_loss", "sum"),
+            lost_profit=("loss_amount", "sum"),
+        )
+        summary["profit_margin"] = summary["profit"] / summary["sales"]
+        summary["loss_line_rate"] = summary["loss_lines"] / summary["lines"]
+        return summary
+
+    totals = summarize(orders.assign(total="all").groupby("total"))
+    totals.insert(1, "orders", orders["Order ID"].nunique())
+    profitability_summary = totals[
+        [
+            "lines",
+            "orders",
+            "sales",
+            "profit",
+            "profit_margin",
+            "loss_lines",
+            "loss_line_rate",
+            "lost_profit",
+        ]
+    ].reset_index(drop=True)
+
+    discount_summary = (
+        summarize(orders.groupby("discount_band"))
+        .reindex(bands)
+        .rename_axis("discount_band")
+        .reset_index()[
+            [
+                "discount_band",
+                "lines",
+                "sales",
+                "profit",
+                "profit_margin",
+                "loss_line_rate",
+                "lost_profit",
+            ]
+        ]
+    )
+
+    segments = summarize(orders.groupby(["Customer Segment", "Product Category"]))
+    priority_segments = (
+        segments[segments["lines"] >= 100]
+        .sort_values("lost_profit", ascending=False)
+        .head(5)
+        .reset_index()[
+            [
+                "Customer Segment",
+                "Product Category",
+                "lines",
+                "sales",
+                "profit",
+                "profit_margin",
+                "lost_profit",
+            ]
+        ]
+    )
+
+    tables = {
+        "profitability_summary.csv": profitability_summary,
+        "discount_summary.csv": discount_summary,
+        "priority_segments.csv": priority_segments,
+    }
+    submission_dir.mkdir(parents=True, exist_ok=True)
+    for name, table in tables.items():
+        table[table.select_dtypes("number").columns] = table.select_dtypes("number").round(4)
+        table.to_csv(submission_dir / name, index=False)
+
+    return profitability_summary, discount_summary, priority_segments
