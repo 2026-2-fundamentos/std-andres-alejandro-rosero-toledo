@@ -1,3 +1,60 @@
+import json
+import re
+from pathlib import Path
+
+import pandas as pd
+
+ACTIVITY_DIR = Path(__file__).resolve().parents[1]
+INPUT_FILE = ACTIVITY_DIR / "data" / "ventas.csv.gz"
+REPORT_FILE = ACTIVITY_DIR / "submission" / "data_quality_report.json"
+
+REQUIRED_COLUMNS = [
+    "supplier_id",
+    "supplier",
+    "country",
+    "city",
+    "purchase_date",
+    "amount",
+    "discount",
+    "weight",
+    "units",
+    "unit_price",
+    "contact_email",
+]
+MISSING_MARKERS = {"", "N/A"}
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def read_raw_data(input_file):
+    """Lee todo como texto, sin convertir marcadores en NaN ni recortar espacios."""
+    return pd.read_csv(input_file, dtype=str, keep_default_na=False, encoding="utf-8")
+
+
+def normalize_column_names(columns):
+    """Minúsculas, sin BOM ni espacios externos y con "_" en los internos."""
+    return (
+        columns.str.replace("﻿", "", regex=False)
+        .str.strip()
+        .str.lower()
+        .str.replace(r"\s+", "_", regex=True)
+    )
+
+
+def is_missing(series):
+    return series.str.strip().isin(MISSING_MARKERS)
+
+
+def count_invalid_emails(emails):
+    present = emails[~is_missing(emails)]
+    return int((~present.str.strip().str.match(EMAIL_PATTERN)).sum())
+
+
+def count_invalid_units(units):
+    """Cuenta valores numéricos que no son enteros positivos (ignora faltantes)."""
+    numeric = pd.to_numeric(units[~is_missing(units)], errors="coerce").dropna()
+    return int(((numeric <= 0) | (numeric % 1 != 0)).sum())
+
+
 def main():
     """
     Antes de limpiar o analizar un conjunto de datos, un analista debe
@@ -48,4 +105,28 @@ def main():
         }
     """
 
-    raise NotImplementedError
+    data = read_raw_data(INPUT_FILE)
+    data.columns = normalize_column_names(data.columns)
+
+    report = {
+        "row_count": int(len(data)),
+        "column_count": int(data.shape[1]),
+        "missing_required_columns": sorted(set(REQUIRED_COLUMNS) - set(data.columns)),
+        "unexpected_columns": sorted(set(data.columns) - set(REQUIRED_COLUMNS)),
+        "duplicate_row_count": int(data.duplicated().sum()),
+        "duplicate_supplier_id_row_count": int(
+            data["supplier_id"].duplicated(keep=False).sum()
+        ),
+        "missing_value_count_by_column": {
+            column: int(is_missing(data[column]).sum()) for column in data.columns
+        },
+        "invalid_email_count": count_invalid_emails(data["contact_email"]),
+        "invalid_unit_count": count_invalid_units(data["units"]),
+        "country_values": sorted(data["country"].unique().tolist()),
+    }
+
+    REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with REPORT_FILE.open("w", encoding="utf-8") as file:
+        json.dump(report, file, indent=2, ensure_ascii=False)
+
+    return report
