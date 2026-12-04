@@ -1,3 +1,77 @@
+import json
+from pathlib import Path
+
+import pandas as pd
+
+ACTIVITY_DIR = Path(__file__).resolve().parents[1]
+INPUT_FILE = ACTIVITY_DIR / "data" / "insurance.csv.gz"
+REPORT_FILE = ACTIVITY_DIR / "submission" / "privacy_report.json"
+PUBLISHED_FILE = ACTIVITY_DIR / "submission" / "insurance_published.csv"
+
+K = 5
+SENSITIVE = "smoker"
+ORIGINAL_QUASI_IDENTIFIERS = ["age", "sex", "bmi", "children", "region"]
+SCHEMES = {
+    "with_children": ["age_group", "sex", "bmi_group", "children_group", "region"],
+    "without_children": ["age_group", "sex", "bmi_group", "region"],
+}
+
+
+def generalize(data):
+    """Agrega las versiones generalizadas de edad, IMC e hijos."""
+    data = data.copy()
+    data["age_group"] = pd.cut(
+        data["age"],
+        bins=[18, 30, 40, 50, 65],
+        labels=["18-29", "30-39", "40-49", "50-64"],
+        right=False,
+    ).astype(str)
+    data["bmi_group"] = pd.cut(
+        data["bmi"],
+        bins=[float("-inf"), 18.5, 25, 30, float("inf")],
+        labels=["bajo peso", "normal", "sobrepeso", "obesidad"],
+        right=False,
+    ).astype(str)
+    data["children_group"] = pd.cut(
+        data["children"],
+        bins=[0, 1, 3, float("inf")],
+        labels=["0", "1-2", "3+"],
+        right=False,
+    ).astype(str)
+    return data
+
+
+def class_sizes(data, quasi_identifiers):
+    """Tamaño de la clase de equivalencia de cada registro."""
+    return data.groupby(quasi_identifiers)[quasi_identifiers[0]].transform("size")
+
+
+def evaluate_scheme(data, quasi_identifiers):
+    """Aplica supresión por k-anonimato y mide la diversidad del atributo sensible."""
+    sizes = class_sizes(data, quasi_identifiers)
+    published = data[sizes >= K]
+
+    # Una clase sin diversidad tiene un único valor de smoker
+    diversity = published.groupby(quasi_identifiers)[SENSITIVE].agg(["nunique", "size"])
+    without_diversity = diversity[diversity["nunique"] == 1]
+
+    summary = {
+        "quasi_identifiers": quasi_identifiers,
+        "equivalence_classes": int(data.groupby(quasi_identifiers).ngroups),
+        "k_before_suppression": int(sizes.min()),
+        "suppressed_records": int((sizes < K).sum()),
+        "published_records": int(len(published)),
+        "published_classes": int(len(diversity)),
+        "classes_without_smoker_diversity": int(len(without_diversity)),
+        "records_without_smoker_diversity": int(without_diversity["size"].sum()),
+    }
+    return summary, published
+
+
+def smoker_rate(data):
+    return float(data[SENSITIVE].eq("yes").mean())
+
+
 def pregunta_01():
     """
     Una aseguradora quiere publicar datos de sus afiliados para que un grupo
@@ -80,4 +154,36 @@ def pregunta_01():
         }
     """
 
-    raise NotImplementedError
+    original = pd.read_csv(INPUT_FILE)
+    data = generalize(original)
+
+    original_sizes = class_sizes(original, ORIGINAL_QUASI_IDENTIFIERS)
+
+    schemes = {}
+    published_by_scheme = {}
+    for name, quasi_identifiers in SCHEMES.items():
+        schemes[name], published_by_scheme[name] = evaluate_scheme(data, quasi_identifiers)
+
+    selected_scheme = min(schemes, key=lambda name: schemes[name]["suppressed_records"])
+    published = published_by_scheme[selected_scheme]
+
+    report = {
+        "original_k": int(original_sizes.min()),
+        "original_unique_records": int((original_sizes == 1).sum()),
+        "schemes": schemes,
+        "selected_scheme": selected_scheme,
+        "mean_charges_original": float(original["charges"].mean()),
+        "mean_charges_published": float(published["charges"].mean()),
+        "smoker_rate_original": smoker_rate(original),
+        "smoker_rate_published": smoker_rate(published),
+    }
+
+    REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with REPORT_FILE.open("w", encoding="utf-8") as file:
+        json.dump(report, file, indent=2, ensure_ascii=False)
+
+    published[SCHEMES[selected_scheme] + [SENSITIVE, "charges"]].to_csv(
+        PUBLISHED_FILE, index=False
+    )
+
+    return report
