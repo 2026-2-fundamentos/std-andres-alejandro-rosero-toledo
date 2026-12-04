@@ -1,0 +1,24 @@
+{
+  "best_params": {
+    "clf__C": "100.0",
+    "vectorizer__min_df": "1",
+    "vectorizer__ngram_range": "(1, 1)"
+  },
+  "cv_f1_macro": 0.8454,
+  "n_vocabulary": 5127,
+  "baseline": {
+    "accuracy": 0.6142,
+    "balanced_accuracy": 0.3333,
+    "f1_macro": 0.2537
+  },
+  "test": {
+    "accuracy": 0.8885,
+    "balanced_accuracy": 0.8266,
+    "f1_macro": 0.8457,
+    "f1_by_class": {
+      "negative": 0.7832,
+      "neutral": 0.9359,
+      "positive": 0.8178
+    }
+  }
+}
