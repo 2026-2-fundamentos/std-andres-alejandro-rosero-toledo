@@ -1,3 +1,10 @@
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd
 
 
@@ -44,4 +51,77 @@ def build_cohort_analysis() -> pd.DataFrame:
         ...
     """
 
-    raise NotImplementedError
+    activity_dir = Path(__file__).resolve().parents[1]
+    submission_dir = activity_dir / "submission"
+
+    sales = pd.read_csv(
+        activity_dir / "data" / "sales.csv.gz",
+        usecols=["CustomerID", "OrderDate"],
+        parse_dates=["OrderDate"],
+    )
+    sales["order_month"] = sales["OrderDate"].dt.to_period("M")
+    sales["cohort"] = sales.groupby("CustomerID")["order_month"].transform("min")
+    sales["period_index"] = (
+        sales["order_month"] - sales["cohort"]
+    ).apply(lambda offset: offset.n)
+
+    retention = (
+        sales.groupby(["cohort", "period_index"])["CustomerID"]
+        .nunique()
+        .rename("active_customers")
+        .reset_index()
+    )
+    cohort_sizes = retention.loc[retention["period_index"] == 0].set_index("cohort")[
+        "active_customers"
+    ]
+    retention["cohort_size"] = retention["cohort"].map(cohort_sizes)
+    retention["retention_rate"] = (
+        retention["active_customers"] / retention["cohort_size"]
+    ).round(4)
+    retention["cohort_month"] = retention["cohort"].astype(str)
+    retention = (
+        retention.sort_values(["cohort_month", "period_index"])[
+            [
+                "cohort_month",
+                "period_index",
+                "active_customers",
+                "cohort_size",
+                "retention_rate",
+            ]
+        ]
+        .reset_index(drop=True)
+    )
+
+    submission_dir.mkdir(parents=True, exist_ok=True)
+    retention.to_csv(submission_dir / "cohort_retention.csv", index=False)
+
+    # Las combinaciones no observadas quedan como NaN y se dibujan vacías
+    matrix = retention.pivot(
+        index="cohort_month", columns="period_index", values="retention_rate"
+    )
+    fig, ax = plt.subplots(figsize=(10, 6))
+    image = ax.imshow(matrix.to_numpy(), cmap="Blues", vmin=0, vmax=1, aspect="auto")
+    ax.set_xticks(range(len(matrix.columns)), matrix.columns)
+    ax.set_yticks(range(len(matrix.index)), matrix.index)
+    ax.set_xlabel("Meses desde la primera compra (period_index)")
+    ax.set_ylabel("Cohorte (mes de la primera compra)")
+    ax.set_title("Retención de clientes por cohorte")
+    for row, cohort in enumerate(matrix.index):
+        for column, period in enumerate(matrix.columns):
+            value = matrix.loc[cohort, period]
+            if pd.notna(value):
+                ax.text(
+                    column,
+                    row,
+                    f"{value:.0%}",
+                    ha="center",
+                    va="center",
+                    fontsize=8,
+                    color="white" if value > 0.6 else "black",
+                )
+    fig.colorbar(image, ax=ax, format=matplotlib.ticker.PercentFormatter(1.0))
+    fig.tight_layout()
+    fig.savefig(submission_dir / "cohort_retention_heatmap.png", dpi=100)
+    plt.close(fig)
+
+    return retention
